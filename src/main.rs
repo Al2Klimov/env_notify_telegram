@@ -1,8 +1,8 @@
 mod cli;
 
 use crate::cli::Action;
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use cli::EnvError;
 use humantime::format_duration;
 use redis::{AsyncTypedCommands, Client, Pipeline};
@@ -11,12 +11,12 @@ use serde_with::{base64::Base64, serde_as};
 use std::cmp::{max, min};
 use std::process::exit;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use teloxide_core::Bot;
 use teloxide_core::payloads::{GetUpdatesSetters, SendMessageSetters};
 use teloxide_core::requests::Requester;
 use teloxide_core::types::{
     AllowedUpdate, InlineKeyboardButton, InlineKeyboardMarkup, Message, UpdateKind,
 };
-use teloxide_core::Bot;
 use tokio::join;
 
 #[derive(Eq, Ord, PartialEq, PartialOrd)]
