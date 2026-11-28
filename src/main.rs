@@ -311,3 +311,55 @@ struct MuteV1 {
     service: Vec<u8>,
     until: i64,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use teloxide_core::types::InlineKeyboardButtonKind;
+
+    #[test]
+    fn test_status_ordering() {
+        assert!(Status::SendSuccess < Status::MuteFailure);
+        assert!(Status::MuteFailure < Status::SendFailure);
+        assert!(Status::SendFailure < Status::NothingToSend);
+    }
+
+    #[test]
+    fn test_mute_for_roundtrip() {
+        let button = mute_for(&b"svc".to_vec(), 1000, 2, "label");
+
+        assert_eq!(button.text, "label");
+
+        match button.kind {
+            InlineKeyboardButtonKind::CallbackData(data) => {
+                match serde_json::from_str::<TelegramCallback>(&data).unwrap() {
+                    TelegramCallback::MuteV1(mute) => {
+                        assert_eq!(mute.service, b"svc");
+                        assert_eq!(mute.until, 1000 + 2 * 3600);
+                    }
+                }
+            }
+            _ => panic!("expected callback button"),
+        }
+    }
+
+    #[test]
+    fn test_callback_format() {
+        let json = serde_json::to_string(&TelegramCallback::MuteV1(MuteV1 {
+            service: b"svc".to_vec(),
+            until: 42,
+        }))
+        .unwrap();
+
+        assert_eq!(json, r#"{"MuteV1":{"service":"c3Zj","until":42}}"#);
+    }
+
+    #[test]
+    fn test_callback_invalid() {
+        assert!(serde_json::from_str::<TelegramCallback>("{}").is_err());
+        assert!(
+            serde_json::from_str::<TelegramCallback>(r#"{"MuteV1":{"service":"!","until":1}}"#)
+                .is_err()
+        );
+    }
+}

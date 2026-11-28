@@ -197,4 +197,99 @@ mod tests {
             matches!(result, Ok((bot, Action::SendMessage{chat_id, message: _, mute: _})) if bot.token() == "testtoken" && chat_id == "123")
         );
     }
+
+    fn with_mute_env<R>(service: Option<&str>, redis: Option<&str>, f: impl FnOnce() -> R) -> R {
+        with_vars(
+            [
+                ("ENTG_TOKEN", Some("testtoken")),
+                ("ENTG_CHAT", Some("123")),
+                ("ENTG_MESSAGE", Some("hi")),
+                ("ENTG_SERVICE", service),
+                ("ENTG_REDIS", redis),
+            ],
+            f,
+        )
+    }
+
+    #[test]
+    fn test_empty_token_with_chat() {
+        let result = with_env(Some(""), Some("123"), Some("hi"), parse_env);
+
+        assert!(matches!(
+            result,
+            Err(EnvFailure {
+                var: "ENTG_TOKEN",
+                err: EnvError::Empty,
+            })
+        ));
+    }
+
+    #[test]
+    fn test_service_without_redis() {
+        let result = with_mute_env(Some("svc"), None, parse_env);
+
+        assert!(matches!(
+            result,
+            Err(EnvFailure {
+                var: "ENTG_REDIS",
+                err: EnvError::Missing,
+            })
+        ));
+    }
+
+    #[test]
+    fn test_service_empty_redis() {
+        let result = with_mute_env(Some("svc"), Some(""), parse_env);
+
+        assert!(matches!(
+            result,
+            Err(EnvFailure {
+                var: "ENTG_REDIS",
+                err: EnvError::Empty,
+            })
+        ));
+    }
+
+    #[test]
+    fn test_service_bad_redis() {
+        let result = with_mute_env(Some("svc"), Some("http://localhost"), parse_env);
+
+        assert!(matches!(
+            result,
+            Err(EnvFailure {
+                var: "ENTG_REDIS",
+                err: EnvError::BadRedis(_),
+            })
+        ));
+    }
+
+    #[test]
+    fn test_service_valid_redis() {
+        let result = with_mute_env(Some("svc"), Some("redis://localhost"), parse_env);
+
+        assert!(matches!(
+            result,
+            Ok((_, Action::SendMessage { mute: Some((svc, _)), .. })) if svc == b"svc"
+        ));
+    }
+
+    #[test]
+    fn test_no_service_ignores_redis() {
+        let result = with_mute_env(None, None, parse_env);
+
+        assert!(matches!(
+            result,
+            Ok((_, Action::SendMessage { mute: None, .. }))
+        ));
+    }
+
+    #[test]
+    fn test_empty_service_allowed() {
+        let result = with_mute_env(Some(""), Some("redis://localhost"), parse_env);
+
+        assert!(matches!(
+            result,
+            Ok((_, Action::SendMessage { mute: Some((svc, _)), .. })) if svc.is_empty()
+        ));
+    }
 }
